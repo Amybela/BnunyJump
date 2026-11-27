@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bnuny Jump 🐰</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg,#25213d,#594078);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+#contenedor {
+  width: 100%;
+  max-width: 430px;
+  padding: 10px;
+  text-align: center;
+}
+
+h1 {
+  color: #ffe98a;
+  text-shadow: 2px 3px #754d9d;
+  margin: 5px 0 12px;
+}
+
+#juego {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border: 4px solid white;
+  border-radius: 16px;
+  box-shadow: 0 5px 25px #0008;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#hud {
+  position: absolute;
+  top: 8px;
+  left: 7px;
+  right: 7px;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.dato {
+  padding: 6px 7px;
+  background: #0008;
+  border-radius: 8px;
+}
+
+#barra {
+  position: absolute;
+  top: 39px;
+  left: 9px;
+  right: 9px;
+  height: 8px;
+  background: #0007;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+#progreso {
+  width: 0%;
+  height: 100%;
+  background: #ffe45c;
+}
+
+#mensaje {
+  display: none;
+  position: absolute;
+  top: 43%;
+  left: 5%;
+  width: 90%;
+  padding: 15px 10px;
+  background: #30224ddd;
+  border: 2px solid #fff8;
+  border-radius: 15px;
+  font-size: 18px;
+  font-weight: bold;
+  pointer-events: none;
+}
+
+#controles {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.control {
+  flex: 1;
+  height: 55px;
+  border: 0;
+  border-radius: 14px;
+  background: #a879dc;
+  color: white;
+  font-size: 28px;
+  touch-action: none;
+}
+
+.control:active {
+  background: #7045aa;
+}
+
+#reiniciar {
+  margin-top: 10px;
+  padding: 11px 24px;
+  border: 0;
+  border-radius: 20px;
+  background: #ffe36e;
+  color: #49315f;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+#instrucciones {
+  margin-top: 8px;
+  color: #ddd;
+  font-size: 12px;
+  line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+
+<div id="contenedor">
+  <h1>🐰 BUNNY JUMP 🥕</h1>
+
+  <div id="juego">
+    <canvas id="canvas" width="360" height="640"></canvas>
+
+    <div id="hud">
+      <div class="dato">🥕 <span id="puntos">0</span></div>
+      <div class="dato">📏 <span id="altura">0</span> m</div>
+      <div class="dato">🌎 Nivel <span id="nivel">1</span>/4</div>
+    </div>
+
+    <div id="barra">
+      <div id="progreso"></div>
+    </div>
+
+    <div id="mensaje"></div>
+  </div>
+
+  <div id="controles">
+    <button class="control" id="izquierda">⬅️</button>
+    <button class="control" id="derecha">➡️</button>
+  </div>
+
+  <button id="reiniciar">🔄 Reiniciar juego</button>
+
+  <div id="instrucciones">
+    Usa las flechas o los botones para moverte.<br>
+    Recoge zanahorias, consigue poderes y entra en los portales.
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const W = 360;
+const H = 640;
+const META = 10000;
+const ALTURA_BASE = 590;
+
+const puntosTexto = document.getElementById("puntos");
+const alturaTexto = document.getElementById("altura");
+const nivelTexto = document.getElementById("nivel");
+const progreso = document.getElementById("progreso");
+const mensaje = document.getElementById("mensaje");
+
+// CONFIGURACIÓN DE LOS CUATRO MUNDOS
+const mundos = [
+  {
+    nombre: "Pradera",
+    fondo1: "#8de39c",
+    fondo2: "#d8f5a9",
+    separacionMin: 76,
+    separacionMax: 94,
+    anchoMin: 100,
+    anchoMax: 145,
+    moviles: 0.06,
+    velocidad: 0.55
+  },
+  {
+    nombre: "Cielo",
+    fondo1: "#55b8ef",
+    fondo2: "#c6edff",
+    separacionMin: 80,
+    separacionMax: 100,
+    anchoMin: 82,
+    anchoMax: 125,
+    moviles: 0.17,
+    velocidad: 0.75
+  },
+  {
+    nombre: "Islas flotantes",
+    fondo1: "#7160bd",
+    fondo2: "#bca4eb",
+    separacionMin: 85,
+    separacionMax: 106,
+    anchoMin: 72,
+    anchoMax: 110,
+    moviles: 0.27,
+    velocidad: 0.95
+  },
+  {
+    nombre: "Galaxia",
+    fondo1: "#11152e",
+    fondo2: "#49316e",
+    separacionMin: 88,
+    separacionMax: 112,
+    anchoMin: 68,
+    anchoMax: 95,
+    moviles: 0.38,
+    velocidad: 1.15
+  }
+];
+
+let jugador;
+let plataformas = [];
+let zanahorias = [];
+let poderes = [];
+let portales = [];
+let estrellas = [];
+
+let camara = 0;
+let alturaMaxima = 0;
+let puntos = 0;
+let nivel = 1;
+let juegoActivo = false;
+
+let teclas = {};
+let direccion = 0;
+let tiempo = 0;
+let ultimoTiempo = 0;
+let animacion = null;
+
+let poderActivo = "";
+let poderTiempo = 0;
+let mensajeTiempo = 0;
+
+// Control de generación: evita que se detenga el mundo.
+let siguienteY = 590;
+let ultimoCentro = 180;
+
+function aleatorio(min, max) {
+  return Math.random() * (max - min) + min;
+}
+
+// El mundo de las plataformas depende de la altura.
+function nivelDeAltura(y) {
+  const altura = ALTURA_BASE - y;
+  return Math.min(4, Math.max(1, Math.floor(altura / 2500) + 1));
+}
+
+function configDeAltura(y) {
+  return mundos[nivelDeAltura(y) - 1];
+}
+
+function crearPlataforma(x, y, ancho, movil = false, velocidad = 0) {
+  plataformas.push({
+    x, y, ancho,
+    alto: 12,
+    movil,
+    velocidad,
+    sentido: Math.random() < 0.5 ? 1 : -1
+  });
+}
+
+function crearZanahoria(x, y) {
+  zanahorias.push({ x, y, recogida: false });
+}
+
+function crearPoder(x, y) {
+  poderes.push({
+    x, y,
+    tipo: Math.random() < 0.5 ? "turbo" : "cohete",
+    recogido: false
+  });
+}
+
+// GENERACIÓN DE PLATAFORMAS
+function crearSiguientePlataforma() {
+  const nuevaY = siguienteY;
+  const config = configDeAltura(nuevaY);
+
+  const distancia = aleatorio(
+    config.separacionMin,
+    config.separacionMax
+  );
+
+  siguienteY -= distancia;
+
+  const ancho = aleatorio(
+    config.anchoMin,
+    config.anchoMax
+  );
+
+  // El movimiento horizontal está limitado para que
+  // el siguiente salto sea alcanzable.
+  const cambioHorizontal = aleatorio(-75, 75);
+
+  let centro = ultimoCentro + cambioHorizontal;
+  centro = Math.max(40, Math.min(320, centro));
+
+  const x = Math.max(
+    0,
+    Math.min(W - ancho, centro - ancho / 2)
+  );
+
+  const movil = Math.random() < config.moviles;
+
+  crearPlataforma(
+    x,
+    nuevaY,
+    ancho,
+    movil,
+    aleatorio(0.4, config.velocidad)
+  );
+
+  ultimoCentro = x + ancho / 2;
+
+  if (Math.random() < 0.48) {
+    crearZanahoria(
+      Math.max(12, Math.min(W - 20, ultimoCentro)),
+      nuevaY - 30
+    );
+  }
+
+  if (Math.random() < 0.075) {
+    crearPoder(
+      Math.max(15, Math.min(W - 25, ultimoCentro)),
+      nuevaY - 60
+    );
+  }
+}
+
+function generarMundoInicial() {
+  plataformas = [];
+  zanahorias = [];
+  poderes = [];
+  portales = [];
+
+  crearPlataforma(105, 590, 150);
+
+  siguienteY = 590;
+  ultimoCentro = 180;
+
+  while (siguienteY > -900) {
+    crearSiguientePlataforma();
+  }
+}
+
+// PORTALES
+function crearPortales() {
+  for (let i = 0; i < 3; i++) {
+    const alturaObjetivo = (i + 1) * 2500;
+
+    // El portal queda un poco antes del límite de cada mundo.
+    const y = ALTURA_BASE - alturaObjetivo - 60;
+
+    portales.push({
+      x: 120,
+      y,
+      ancho: 120,
+      alto: 100,
+      destino: i + 2,
+      activado: false
+    });
+
+    // Plataforma ancha para llegar al portal.
+    crearPlataforma(110, y + 110, 140, false, 0);
+  }
+}
+
+// REINICIO
+function reiniciar() {
+  cancelAnimationFrame(animacion);
+
+  jugador = {
+    x: 162,
+    y: 542,
+    ancho: 36,
+    alto: 48,
+    velocidadY: -13.5
+  };
+
+  camara = 0;
+  alturaMaxima = ALTURA_BASE - jugador.y;
+  puntos = 0;
+  nivel = 1;
+  tiempo = 0;
+  ultimoTiempo = 0;
+  direccion = 0;
+  teclas = {};
+  poderActivo = "";
+  poderTiempo = 0;
+  mensajeTiempo = 0;
+
+  generarMundoInicial();
+  crearPortales();
+
+  estrellas = [];
+
+  for (let i = 0; i < 80; i++) {
+    estrellas.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      radio: Math.random() * 1.8 + 0.5
+    });
+  }
+
+  mensaje.style.display = "none";
+  juegoActivo = true;
+
+  actualizarHUD();
+  animacion = requestAnimationFrame(actualizar);
+}
+
+function actualizarHUD() {
+  puntosTexto.textContent = puntos;
+  alturaTexto.textContent = Math.floor(alturaMaxima);
+  nivelTexto.textContent = nivel;
+  progreso.style.width =
+    Math.min(100, alturaMaxima / META * 100) + "%";
+}
+
+function mostrarMensaje(texto, duracion = 120) {
+  mensaje.textContent = texto;
+  mensaje.style.display = "block";
+  mensajeTiempo = duracion;
+}
+
+// FONDOS
+function dibujarFondo() {
+  const mundo = mundos[nivel - 1];
+
+  const gradiente = ctx.createLinearGradient(0, 0, 0, H);
+  gradiente.addColorStop(0, mundo.fondo1);
+  gradiente.addColorStop(1, mundo.fondo2);
+
+  ctx.fillStyle = gradiente;
+  ctx.fillRect(0, 0, W, H);
+
+  if (nivel === 1 || nivel === 2) {
+    ctx.fillStyle = "#ffffff77";
+
+    for (let i = 0; i < 6; i++) {
+      const x = (i * 80 + 20) % W;
+      const y = (i * 117 + 60 + camara * 0.12) % H;
+
+      ctx.beginPath();
+      ctx.arc(x, y, 17, 0, Math.PI * 2);
+      ctx.arc(x + 19, y - 8, 21, 0, Math.PI * 2);
+      ctx.arc(x + 40, y, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (nivel >= 3) {
+    ctx.fillStyle = "#fff";
+
+    for (const e of estrellas) {
+      const y = (e.y + camara * 0.10) % H;
+
+      ctx.globalAlpha = 0.55 + Math.sin(tiempo * 0.05 + e.x) * 0.3;
+
+      ctx.beginPath();
+      ctx.arc(e.x, y, e.radio, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  if (nivel === 1) {
+    ctx.fillStyle = "#fff2a0";
+    ctx.beginPath();
+    ctx.arc(310, 115, 30, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (nivel === 3) {
+    ctx.fillStyle = "#ffffff22";
+    ctx.beginPath();
+    ctx.arc(290, 115, 48, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (nivel === 4) {
+    ctx.fillStyle = "#e7d8ff";
+    ctx.beginPath();
+    ctx.arc(295, 120, 35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// DIBUJAR PLATAFORMAS
+function dibujarPlataformas() {
+  for (const p of plataformas) {
+    const sy = p.y - camara;
+
+    if (sy < -30 || sy > H + 30) continue;
+
+    ctx.fillStyle = p.movil ? "#e99c36" : "#429d51";
+
+    ctx.beginPath();
+    ctx.roundRect(p.x, sy, p.ancho, p.alto, 7);
+    ctx.fill();
+
+    ctx.fillStyle = p.movil ? "#ffd16a" : "#8ce17b";
+    ctx.fillRect(p.x + 4, sy + 2, Math.max(0, p.ancho - 8), 4);
+  }
+}
+
+function dibujarJugador() {
+  const sy = jugador.y - camara;
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "45px Arial";
+
+  ctx.fillText(
+    "🐰",
+    jugador.x + jugador.ancho / 2,
+    sy + jugador.alto / 2
+  );
+
+  if (poderActivo) {
+    ctx.strokeStyle =
+      poderActivo === "turbo" ? "#fff36a" : "#ff9d45";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.arc(
+      jugador.x + jugador.ancho / 2,
+      sy + jugador.alto / 2,
+      28,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+  }
+}
+
+function dibujarZanahorias() {
+  for (const z of zanahorias) {
+    if (z.recogida) continue;
+
+    const sy = z.y - camara;
+
+    if (sy < -40 || sy > H + 40) continue;
+
+    ctx.font = "23px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🥕", z.x, sy);
+  }
+}
+
+function dibujarPoderes() {
+  for (const p of poderes) {
+    if (p.recogido) continue;
+
+    const sy = p.y - camara;
+
+    if (sy < -40 || sy > H + 40) continue;
+
+    ctx.font = "28px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      p.tipo === "turbo" ? "⚡" : "🚀",
+      p.x,
+      sy
+    );
+  }
+}
+
+function dibujarPortales() {
+  for (const p of portales) {
+    if (p.activado) continue;
+
+    const sy = p.y - camara;
+
+    if (sy < -120 || sy > H + 120) continue;
+
+    ctx.save();
+
+    ctx.shadowColor = "#fff";
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = "#d7a4ff";
+    ctx.lineWidth = 9;
+
+    ctx.beginPath();
+    ctx.roundRect(p.x, sy, p.ancho, p.alto, 40);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "#ffffff35";
+    ctx.fill();
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 13px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      "NIVEL " + p.destino,
+      p.x + p.ancho / 2,
+      sy + 55
+    );
+
+    ctx.restore();
+  }
+}
+
+function dibujar() {
+  dibujarFondo();
+  dibujarPortales();
+  dibujarPlataformas();
+  dibujarZanahorias();
+  dibujarPoderes();
+  dibujarJugador();
+}
+
+// MOVIMIENTO
+function moverPlataformas(delta) {
+  for (const p of plataformas) {
+    if (!p.movil) continue;
+
+    p.x += p.velocidad * p.sentido * delta;
+
+    if (p.x <= 0) {
+      p.x = 0;
+      p.sentido = 1;
+    }
+
+    if (p.x + p.ancho >= W) {
+      p.x = W - p.ancho;
+      p.sentido = -1;
+    }
+  }
+}
+
+function moverJugador(delta) {
+  const velocidadHorizontal = 5.3;
+
+  if (teclas.ArrowLeft || teclas.a || direccion === -1) {
+    jugador.x -= velocidadHorizontal * delta;
+  }
+
+  if (teclas.ArrowRight || teclas.d || direccion === 1) {
+    jugador.x += velocidadHorizontal * delta;
+  }
+
+  // Salir por un lado y aparecer por el otro.
+  if (jugador.x < -jugador.ancho) jugador.x = W;
+  if (jugador.x > W) jugador.x = -jugador.ancho;
+
+  // Gravedad y salto.
+  jugador.velocidadY += 0.38 * delta;
+
+  const anteriorY = jugador.y;
+  jugador.y += jugador.velocidadY * delta;
+
+  // Solo aterriza cuando está cayendo.
+  if (jugador.velocidadY > 0) {
+    for (const p of plataformas) {
+      const veniaDeArriba =
+        anteriorY + jugador.alto <= p.y + 6;
+
+      const llego =
+        jugador.y + jugador.alto >= p.y;
+
+      const tocaHorizontal =
+        jugador.x + jugador.ancho - 5 > p.x &&
+        jugador.x + 5 < p.x + p.ancho;
+
+      if (veniaDeArriba && llego && tocaHorizontal) {
+        jugador.y = p.y - jugador.alto;
+        jugador.velocidadY = poderActivo === "turbo" ? -15 : -13.5;
+        break;
+      }
+    }
+  }
+}
+
+// OBJETOS
+function comprobarObjetos() {
+  for (const z of zanahorias) {
+    if (z.recogida) continue;
+
+    const toca =
+      jugador.x + jugador.ancho > z.x - 12 &&
+      jugador.x < z.x + 12 &&
+      jugador.y + jugador.alto > z.y - 12 &&
+      jugador.y < z.y + 12;
+
+    if (toca) {
+      z.recogida = true;
+      puntos++;
+    }
+  }
+
+  for (const p of poderes) {
+    if (p.recogido) continue;
+
+    const toca =
+      jugador.x + jugador.ancho > p.x - 15 &&
+      jugador.x < p.x + 15 &&
+      jugador.y + jugador.alto > p.y - 15 &&
+      jugador.y < p.y + 15;
+
+    if (toca) {
+      p.recogido = true;
+      activarPoder(p.tipo);
+    }
+  }
+}
+
+function activarPoder(tipo) {
+  poderActivo = tipo;
+  poderTiempo = 360;
+
+  if (tipo === "turbo") {
+    jugador.velocidadY = -17;
+    mostrarMensaje("⚡ ¡SÚPER SALTO!", 90);
+  } else {
+    jugador.velocidadY = -19;
+    mostrarMensaje("🚀 ¡COHETE ACTIVADO!", 90);
+  }
+}
+
+function actualizarPoder(delta) {
+  if (!poderActivo) return;
+
+  poderTiempo -= delta;
+
+  if (poderTiempo <= 0) {
+    poderActivo = "";
+    poderTiempo = 0;
+  }
+}
+
+// PORTALES: SON LOS QUE DESBLOQUEAN LOS MUNDOS.
+function comprobarPortales() {
+  for (const p of portales) {
+    if (p.activado || p.destino !== nivel + 1) continue;
+
+    const toca =
+      jugador.x + jugador.ancho > p.x &&
+      jugador.x < p.x + p.ancho &&
+      jugador.y + jugador.alto > p.y &&
+      jugador.y < p.y + p.alto;
+
+    if (toca) {
+      p.activado = true;
+      nivel = p.destino;
+
+      poderActivo = "";
+      poderTiempo = 0;
+
+      mostrarMensaje(
+        "🌟 ¡NIVEL " + nivel + ": " +
+        mundos[nivel - 1].nombre.toUpperCase() + "!",
+        180
+      );
+
+      jugador.velocidadY = Math.min(
+        jugador.velocidadY,
+        -14
+      );
+
+      break;
+    }
+  }
+}
+
+// GENERACIÓN CONTINUA
+function generarMasMundo() {
+  while (siguienteY > camara - 850) {
+    crearSiguientePlataforma();
+  }
+}
+
+function actualizarCamara() {
+  const posicionPantalla = jugador.y - camara;
+
+  if (posicionPantalla < 270) {
+    camara = jugador.y - 270;
+  }
+
+  alturaMaxima = Math.max(
+    alturaMaxima,
+    ALTURA_BASE - jugador.y
+  );
+}
+
+function limpiarObjetos() {
+  plataformas = plataformas.filter(
+    p => p.y - camara < H + 180
+  );
+
+  zanahorias = zanahorias.filter(
+    z => z.y - camara < H + 100 && !z.recogida
+  );
+
+  poderes = poderes.filter(
+    p => p.y - camara < H + 100 && !p.recogido
+  );
+}
+
+// FINAL DEL JUEGO
+function ganar() {
+  juegoActivo = false;
+  mostrarMensaje(
+    "🏆 ¡FELICIDADES! ¡LLEGASTE A 10.000 METROS!",
+    999999
+  );
+}
+
+function perder() {
+  juegoActivo = false;
+  mostrarMensaje(
+    "😢 ¡FIN DEL JUEGO! Pulsa REINICIAR para intentarlo.",
+    999999
+  );
+}
+
+// BUCLE PRINCIPAL
+function actualizar(ahora) {
+  if (!juegoActivo) return;
+
+  let delta = ultimoTiempo
+    ? (ahora - ultimoTiempo) / 16.67
+    : 1;
+
+  delta = Math.max(0.5, Math.min(2, delta));
+  ultimoTiempo = ahora;
+  tiempo += delta;
+
+  moverPlataformas(delta);
+  moverJugador(delta);
+  actualizarCamara();
+
+  comprobarObjetos();
+  comprobarPortales();
+  actualizarPoder(delta);
+
+  generarMasMundo();
+  limpiarObjetos();
+
+  if (alturaMaxima >= META) {
+    ganar();
+  } else if (jugador.y - camara > H + 100) {
+    perder();
+  }
+
+  if (mensajeTiempo > 0) {
+    mensajeTiempo -= delta;
+
+    if (mensajeTiempo <= 0 && juegoActivo) {
+      mensaje.style.display = "none";
+    }
+  }
+
+  actualizarHUD();
+  dibujar();
+
+  if (juegoActivo) {
+    animacion = requestAnimationFrame(actualizar);
+  }
+}
+
+// CONTROLES DE TECLADO
+document.addEventListener("keydown", e => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) {
+    e.preventDefault();
+  }
+
+  teclas[e.key] = true;
+});
+
+document.addEventListener("keyup", e => {
+  teclas[e.key] = false;
+});
+
+// CONTROLES DE CELULAR
+function configurarBoton(id, sentido) {
+  const boton = document.getElementById(id);
+
+  boton.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    direccion = sentido;
+  });
+
+  function soltar() {
+    if (direccion === sentido) direccion = 0;
+  }
+
+  boton.addEventListener("pointerup", soltar);
+  boton.addEventListener("pointerleave", soltar);
+  boton.addEventListener("pointercancel", soltar);
+}
+
+configurarBoton("izquierda", -1);
+configurarBoton("derecha", 1);
+
+document.getElementById("reiniciar").addEventListener(
+  "click",
+  reiniciar
+);
+
+reiniciar();
+</script>
+
+</body>
+</html>
